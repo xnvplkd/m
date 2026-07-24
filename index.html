@@ -1,0 +1,608 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Visual Metronome</title>
+
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      background: #f3f5f7;
+      color: #1f2937;
+      font-family:
+        -apple-system,
+        BlinkMacSystemFont,
+        "Segoe UI",
+        "Yu Gothic",
+        Meiryo,
+        sans-serif;
+    }
+
+    .app {
+      width: min(900px, calc(100% - 32px));
+      padding: 24px;
+      background: #ffffff;
+      border: 1px solid #d9dee5;
+      border-radius: 24px;
+      box-shadow: 0 20px 50px rgba(15, 23, 42, 0.12);
+    }
+
+    .steps-panel {
+      padding: 20px;
+      border: 1px solid #d9dee5;
+      border-radius: 18px;
+      background: #f8fafc;
+    }
+
+    .steps {
+      display: grid;
+      gap: 9px;
+    }
+
+    .step {
+      height: 30px;
+      border-radius: 9px;
+      background: #e5e7eb;
+      transition:
+        background 0.08s ease,
+        transform 0.08s ease;
+    }
+
+    .step.beat {
+      background: transparent;
+      border: 2px solid #2563eb;
+    }
+
+    .step.active {
+      background: #f59e0b;
+      border-color: #f59e0b;
+      transform: translateY(-4px);
+    }
+
+    .step.active.beat {
+      background: #2563eb;
+      border-color: #2563eb;
+    }
+
+    .controls {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 20px;
+      align-items: end;
+      margin-top: 24px;
+    }
+
+    .bpm-value {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+
+    .bpm-value strong {
+      font-size: 42px;
+      line-height: 1;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .bpm-value span {
+      color: #6b7280;
+      font-size: 15px;
+      font-weight: 700;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: #2563eb;
+    }
+
+    .adjust-buttons {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 12px;
+    }
+
+    button {
+      border: 0;
+      border-radius: 12px;
+      cursor: pointer;
+      font: inherit;
+      font-weight: 700;
+    }
+
+    .adjust-button {
+      padding: 10px 14px;
+      background: #eef2f7;
+      color: #1f2937;
+    }
+
+    .start-button {
+      min-width: 150px;
+      padding: 18px 24px;
+      background: #2563eb;
+      color: #ffffff;
+      font-size: 18px;
+    }
+
+    .start-button.running {
+      background: #111827;
+    }
+
+    .modes {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      margin-top: 22px;
+    }
+
+    .mode-button {
+      padding: 18px 12px;
+      background: #f3f4f6;
+      color: #1f2937;
+      border: 2px solid transparent;
+    }
+
+    .mode-button strong {
+      display: block;
+      font-size: 23px;
+    }
+
+    .mode-button span {
+      display: block;
+      margin-top: 5px;
+      color: #6b7280;
+      font-size: 13px;
+    }
+
+    .mode-button.active {
+      background: #dbeafe;
+      color: #1d4ed8;
+      border-color: #2563eb;
+    }
+
+    .mode-button.active span {
+      color: #1d4ed8;
+    }
+
+    .sound-settings {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+      margin-top: 22px;
+    }
+
+    .sound-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 16px 18px;
+      border: 1px solid #d9dee5;
+      border-radius: 14px;
+      background: #f8fafc;
+    }
+
+    .sound-label strong {
+      display: block;
+      font-size: 16px;
+    }
+
+    .sound-label span {
+      display: block;
+      margin-top: 4px;
+      color: #6b7280;
+      font-size: 12px;
+    }
+
+    .toggle {
+      position: relative;
+      display: inline-block;
+      flex: 0 0 auto;
+      width: 54px;
+      height: 30px;
+    }
+
+    .toggle input {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .toggle-slider {
+      position: absolute;
+      inset: 0;
+      border-radius: 999px;
+      background: #cbd5e1;
+      cursor: pointer;
+      transition: background 0.18s ease;
+    }
+
+    .toggle-slider::before {
+      content: "";
+      position: absolute;
+      top: 4px;
+      left: 4px;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: #ffffff;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.25);
+      transition: transform 0.18s ease;
+    }
+
+    .toggle input:checked + .toggle-slider {
+      background: #2563eb;
+    }
+
+    .toggle input:checked + .toggle-slider::before {
+      transform: translateX(24px);
+    }
+
+    .toggle input:focus-visible + .toggle-slider {
+      outline: 3px solid rgba(37, 99, 235, 0.3);
+      outline-offset: 3px;
+    }
+
+    @media (max-width: 650px) {
+      .app {
+        width: min(100% - 20px, 900px);
+        padding: 16px;
+        border-radius: 18px;
+      }
+
+      .steps-panel {
+        padding: 14px;
+      }
+
+      .step {
+        height: 26px;
+      }
+
+      .controls {
+        grid-template-columns: 1fr;
+      }
+
+      .start-button {
+        width: 100%;
+      }
+
+      .modes,
+      .sound-settings {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <main class="app">
+    <section class="steps-panel" aria-label="ステップ表示">
+      <div id="steps" class="steps"></div>
+    </section>
+
+    <section class="controls">
+      <div>
+        <div class="bpm-value">
+          <strong id="bpmValue">120</strong>
+          <span>BPM</span>
+        </div>
+
+        <input
+          id="bpmRange"
+          type="range"
+          min="30"
+          max="240"
+          value="120"
+          aria-label="BPM"
+        >
+
+        <div class="adjust-buttons">
+          <button class="adjust-button" data-delta="-10">-10</button>
+          <button class="adjust-button" data-delta="-1">-1</button>
+          <button class="adjust-button" data-delta="1">+1</button>
+          <button class="adjust-button" data-delta="10">+10</button>
+        </div>
+      </div>
+
+      <button id="startButton" class="start-button">開始</button>
+    </section>
+
+    <section class="modes">
+      <button class="mode-button active" data-division="1">
+        <strong>4分音符</strong>
+        <span>1拍に1回</span>
+      </button>
+
+      <button class="mode-button" data-division="2">
+        <strong>8分音符</strong>
+        <span>1拍に2回</span>
+      </button>
+
+      <button class="mode-button" data-division="4">
+        <strong>16分音符</strong>
+        <span>1拍に4回</span>
+      </button>
+    </section>
+
+    <section class="sound-settings" aria-label="音設定">
+      <div class="sound-item">
+        <div class="sound-label">
+          <strong>拍の頭</strong>
+          <span>高い音</span>
+        </div>
+
+        <label class="toggle">
+          <input id="beatSoundToggle" type="checkbox" checked>
+          <span class="toggle-slider"></span>
+        </label>
+      </div>
+
+      <div class="sound-item">
+        <div class="sound-label">
+          <strong>分割</strong>
+          <span>低い音</span>
+        </div>
+
+        <label class="toggle">
+          <input id="subdivisionSoundToggle" type="checkbox" checked>
+          <span class="toggle-slider"></span>
+        </label>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    (() => {
+      "use strict";
+
+      const bpmRange = document.getElementById("bpmRange");
+      const bpmValue = document.getElementById("bpmValue");
+      const startButton = document.getElementById("startButton");
+      const steps = document.getElementById("steps");
+      const beatSoundToggle =
+        document.getElementById("beatSoundToggle");
+      const subdivisionSoundToggle =
+        document.getElementById("subdivisionSoundToggle");
+
+      const modeButtons = [
+        ...document.querySelectorAll(".mode-button")
+      ];
+
+      const adjustButtons = [
+        ...document.querySelectorAll("[data-delta]")
+      ];
+
+      let bpm = 120;
+      let division = 1;
+      let isRunning = false;
+      let timerId = null;
+      let stepIndex = 0;
+      let audioContext = null;
+
+      function getStepCount() {
+        return division * 4;
+      }
+
+      function getIntervalMs() {
+        return 60000 / bpm / division;
+      }
+
+      function getAudioContext() {
+        if (!audioContext) {
+          const AudioContextClass =
+            window.AudioContext || window.webkitAudioContext;
+
+          if (!AudioContextClass) {
+            return null;
+          }
+
+          audioContext = new AudioContextClass();
+        }
+
+        return audioContext;
+      }
+
+      function playClick(isBeatHead) {
+        const context = getAudioContext();
+
+        if (!context) {
+          return;
+        }
+
+        if (context.state === "suspended") {
+          context.resume();
+        }
+
+        const oscillator = context.createOscillator();
+        const gain = context.createGain();
+        const now = context.currentTime;
+
+        oscillator.type = "sine";
+        oscillator.frequency.setValueAtTime(
+          isBeatHead ? 1200 : 650,
+          now
+        );
+
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.exponentialRampToValueAtTime(
+          isBeatHead ? 0.32 : 0.18,
+          now + 0.002
+        );
+        gain.gain.exponentialRampToValueAtTime(
+          0.0001,
+          now + 0.055
+        );
+
+        oscillator.connect(gain);
+        gain.connect(context.destination);
+
+        oscillator.start(now);
+        oscillator.stop(now + 0.06);
+      }
+
+      function renderSteps() {
+        steps.innerHTML = "";
+        steps.style.gridTemplateColumns =
+          `repeat(${getStepCount()}, minmax(0, 1fr))`;
+
+        for (let index = 0; index < getStepCount(); index += 1) {
+          const step = document.createElement("div");
+          step.className = "step";
+
+          if (index % division === 0) {
+            step.classList.add("beat");
+          }
+
+          steps.appendChild(step);
+        }
+      }
+
+      function updateBpmDisplay() {
+        bpmValue.textContent = String(bpm);
+        bpmRange.value = String(bpm);
+      }
+
+      function clearActiveStep() {
+        [...steps.children].forEach((step) => {
+          step.classList.remove("active");
+        });
+      }
+
+      function tick() {
+        const stepElements = [...steps.children];
+        const isBeatHead = stepIndex % division === 0;
+
+        clearActiveStep();
+
+        const currentStep = stepElements[stepIndex];
+
+        if (currentStep) {
+          currentStep.classList.add("active");
+        }
+
+        if (isBeatHead && beatSoundToggle.checked) {
+          playClick(true);
+        }
+
+        if (!isBeatHead && subdivisionSoundToggle.checked) {
+          playClick(false);
+        }
+
+        stepIndex = (stepIndex + 1) % getStepCount();
+      }
+
+      function stopTimer() {
+        if (timerId !== null) {
+          clearInterval(timerId);
+          timerId = null;
+        }
+      }
+
+      function startTimer() {
+        stopTimer();
+        tick();
+        timerId = window.setInterval(tick, getIntervalMs());
+      }
+
+      function restartTimerIfNeeded() {
+        if (isRunning) {
+          stepIndex = 0;
+          startTimer();
+        }
+      }
+
+      function setBpm(value) {
+        const nextBpm = Number(value);
+
+        if (!Number.isFinite(nextBpm)) {
+          return;
+        }
+
+        bpm = Math.max(30, Math.min(240, nextBpm));
+        updateBpmDisplay();
+        restartTimerIfNeeded();
+      }
+
+      function setDivision(value) {
+        const nextDivision = Number(value);
+
+        if (![1, 2, 4].includes(nextDivision)) {
+          return;
+        }
+
+        division = nextDivision;
+        stepIndex = 0;
+
+        modeButtons.forEach((button) => {
+          const buttonDivision = Number(button.dataset.division);
+
+          button.classList.toggle(
+            "active",
+            buttonDivision === division
+          );
+        });
+
+        renderSteps();
+        clearActiveStep();
+        restartTimerIfNeeded();
+      }
+
+      async function toggleRunning() {
+        isRunning = !isRunning;
+
+        startButton.textContent = isRunning ? "停止" : "開始";
+        startButton.classList.toggle("running", isRunning);
+
+        if (isRunning) {
+          const context = getAudioContext();
+
+          if (context && context.state === "suspended") {
+            await context.resume();
+          }
+
+          stepIndex = 0;
+          startTimer();
+          return;
+        }
+
+        stopTimer();
+        stepIndex = 0;
+        clearActiveStep();
+      }
+
+      bpmRange.addEventListener("input", (event) => {
+        setBpm(event.target.value);
+      });
+
+      adjustButtons.forEach((button) => {
+        button.addEventListener("click", () => {
+          setBpm(bpm + Number(button.dataset.delta));
+        });
+      });
+
+      modeButtons.forEach((button) => {
+        button.addEventListener("click", () => {
+          setDivision(button.dataset.division);
+        });
+      });
+
+      startButton.addEventListener("click", toggleRunning);
+
+      renderSteps();
+      updateBpmDisplay();
+    })();
+  </script>
+</body>
+</html>
