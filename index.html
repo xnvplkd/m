@@ -335,6 +335,7 @@
       let nextStepIndex = 0;
       let visualQueue = [];
       let scheduledNodes = [];
+      let wakeLock = null;
 
       function getStepCount() {
         return division * 4;
@@ -351,6 +352,34 @@
           audioContext = new AudioContextClass({ latencyHint: "interactive" });
         }
         return audioContext;
+      }
+
+      async function requestWakeLock() {
+        if (!("wakeLock" in navigator)) return;
+        if (wakeLock || document.visibilityState !== "visible") return;
+
+        try {
+          wakeLock = await navigator.wakeLock.request("screen");
+          wakeLock.addEventListener("release", () => {
+            wakeLock = null;
+          });
+        } catch (error) {
+          wakeLock = null;
+          console.warn("Wake Lock could not be acquired", error);
+        }
+      }
+
+      async function releaseWakeLock() {
+        if (!wakeLock) return;
+
+        const currentWakeLock = wakeLock;
+        wakeLock = null;
+
+        try {
+          await currentWakeLock.release();
+        } catch (error) {
+          console.warn("Wake Lock could not be released", error);
+        }
       }
 
       function renderSteps() {
@@ -505,6 +534,7 @@
           isRunning = true;
           startButton.textContent = "停止";
           startButton.classList.add("running");
+          await requestWakeLock();
           startEngine();
           return;
         }
@@ -514,6 +544,7 @@
         startButton.classList.remove("running");
         stopEngine();
         clearActiveStep();
+        await releaseWakeLock();
       }
 
       bpmRange.addEventListener("input", event => setBpm(event.target.value));
@@ -528,13 +559,29 @@
 
       startButton.addEventListener("click", toggleRunning);
 
-      document.addEventListener("visibilitychange", () => {
+      document.addEventListener("visibilitychange", async () => {
         if (!isRunning || !audioContext) return;
+
         if (document.hidden) {
           stopEngine();
-        } else {
-          startEngine();
+          return;
         }
+
+        if (audioContext.state === "suspended") {
+          try {
+            await audioContext.resume();
+          } catch (error) {
+            console.warn("AudioContext could not be resumed", error);
+          }
+        }
+
+        await requestWakeLock();
+        startEngine();
+      });
+
+      window.addEventListener("pagehide", () => {
+        stopEngine();
+        releaseWakeLock();
       });
 
       renderSteps();
