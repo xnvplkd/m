@@ -252,6 +252,17 @@
     .toggle input:checked + .toggle-slider { background: #2563eb; }
     .toggle input:checked + .toggle-slider::before { transform: translateX(24px); }
 
+    .ios-notice {
+      margin: 12px 0 0;
+      padding: 12px 14px;
+      border: 1px solid #f59e0b;
+      border-radius: 12px;
+      background: #fffbeb;
+      color: #92400e;
+      font-size: 13px;
+      line-height: 1.6;
+    }
+
     @media (max-width: 650px) {
       .app {
         width: min(100% - 20px, 900px);
@@ -346,6 +357,8 @@
       </div>
       <input id="volumeRange" type="range" min="0" max="200" step="1" value="80" aria-label="音量">
     </section>
+
+    <p class="ios-notice">iPhoneで音が鳴らない場合は、消音モードを解除してください。音のタイミング精度を優先するため、Web Audio APIで再生しています。</p>
   </main>
 
   <script>
