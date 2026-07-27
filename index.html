@@ -344,7 +344,7 @@
           <span>%</span>
         </div>
       </div>
-      <input id="volumeRange" type="range" min="0" max="100" step="1" value="80" aria-label="音量">
+      <input id="volumeRange" type="range" min="0" max="200" step="1" value="80" aria-label="音量">
     </section>
   </main>
 
@@ -367,6 +367,7 @@
       const SCHEDULE_AHEAD_SECONDS = 0.12;
       const START_DELAY_SECONDS = 0.06;
       const DEFAULT_VOLUME = 0.8;
+      const MAX_VOLUME_PERCENT = 200;
 
       let bpm = 120;
       let division = 1;
@@ -564,7 +565,7 @@
         const nextVolumePercent = Number(value);
         if (!Number.isFinite(nextVolumePercent)) return;
 
-        const clampedPercent = Math.max(0, Math.min(100, nextVolumePercent));
+        const clampedPercent = Math.max(0, Math.min(MAX_VOLUME_PERCENT, nextVolumePercent));
         volume = clampedPercent / 100;
         volumeRange.value = String(clampedPercent);
         volumeValue.textContent = String(Math.round(clampedPercent));
